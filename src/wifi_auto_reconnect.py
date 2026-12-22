@@ -178,12 +178,14 @@ def relaunch_elevated() -> bool:
     if os.name != "nt":
         return False
     if getattr(sys, "frozen", False):
-        exe, args = sys.executable, sys.argv[1:]
+        exe = sys.executable
+        args = ["--daemon", *sys.argv[1:]]
+        workdir = str(paths.APP_ROOT)
     else:
         exe = sys.executable
         args = [os.path.abspath(__file__), *sys.argv[1:]]
+        workdir = os.path.dirname(os.path.abspath(__file__)) or None
     params = " ".join(f'"{a}"' if (" " in a or a == "") else a for a in args)
-    workdir = os.path.dirname(os.path.abspath(__file__)) or None
     try:
         rc = ctypes.windll.shell32.ShellExecuteW(None, "runas", exe, params, workdir, 1)
     except Exception as exc:  # pragma: no cover

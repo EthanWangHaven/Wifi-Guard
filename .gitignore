@@ -8,3 +8,8 @@ runtime/*.stop
 runtime/_devshots/
 runtime/_selftest/
 *.lnk
+dist/
+build/
+.venv-build/
+*.spec
+packaging/*.log

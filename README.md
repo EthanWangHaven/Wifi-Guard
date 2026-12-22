@@ -44,24 +44,36 @@ Wifi Guard/
 ├─ docs/
 │  ├─ 使用说明.md                  # 详细使用说明
 │  └─ images/                      # 界面预览
-├─ runtime/                        # 设置、心跳、日志（运行时生成）
+├─ runtime/                        # 源码运行时的设置、心跳与日志
 │  ├─ wifi_guard_config.json
 │  ├─ wifi_guard_state.json
 │  ├─ wifi_watchdog.log
 │  └─ wifi_guard_error.log
+├─ packaging/                      # Windows 安装包构建配置
+│  ├─ build_release.ps1
+│  ├─ wifi_guard.iss
+│  ├─ version_info.txt
+│  └─ requirements-build.txt
 ├─ scripts/
 │  ├─ 启动 Wifi Guard.bat
 │  └─ 停止 Wifi Guard.bat
 └─ src/
-   ├─ wifi_auto_reconnect_gui.py   # 图形界面入口
+   ├─ wifi_guard_launcher.py       # 源码 / 打包后的统一入口
+   ├─ wifi_auto_reconnect_gui.py   # 图形界面
    ├─ wifi_auto_reconnect.py       # 守护进程 / 命令行工具
    ├─ app_icon.py                  # 镂空图标生成器
    ├─ image_tools.py               # PNG 编码工具
-   ├─ project_paths.py             # 统一路径定义
+   ├─ project_paths.py             # 源码 / 安装版路径适配
    └─ make_icon.py                 # 重新生成 assets/wifi_guard.ico
 ```
 
-`runtime/` 中的设置和日志属于本机运行数据，不会影响源码。配置修改后会立即保存；正在守护时修改规则，守护进程会自动按新设置重启。
+源码运行时，设置和日志保存在项目 `runtime/` 目录。安装版运行时，可写数据保存在：
+
+```text
+%LOCALAPPDATA%\Wifi Guard\runtime
+```
+
+安装版程序文件默认位于 `%LOCALAPPDATA%\Programs\Wifi Guard`，配置修改后会立即保存；正在守护时修改规则，守护进程会自动按新设置重启。
 
 ## 判断与重连逻辑
 
@@ -138,6 +150,28 @@ py src\make_icon.py
 ie4uinit.exe -show
 ```
 
+## 构建 Windows 安装包
+
+构建环境需要：
+
+- Python 3.10+
+- PyInstaller（由 `packaging/requirements-build.txt` 安装）
+- Inno Setup 6
+
+```powershell
+cd "D:\wangcefiles\Wifi Guard"
+py -m pip install -r packaging\requirements-build.txt
+powershell -ExecutionPolicy Bypass -File packaging\build_release.ps1
+```
+
+构建完成后会得到：
+
+```text
+dist\WifiGuard-Setup-2.0.0.exe
+```
+
+脚本还会输出安装包的 SHA256，可直接填写到 GitHub Release 说明中。
+
 ## 验证与开发
 
 ```powershell
@@ -145,7 +179,7 @@ ie4uinit.exe -show
 py -m compileall -q -f src
 
 # UI 自测：渲染各页面后自动退出
-py src\wifi_auto_reconnect_gui.py --selftest
+py src\wifi_guard_launcher.py --selftest
 
 # 只读检查当前网络
 py src\wifi_auto_reconnect.py --status

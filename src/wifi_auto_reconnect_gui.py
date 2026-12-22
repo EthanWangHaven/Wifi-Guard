@@ -54,7 +54,7 @@ WATCHDOG = str(paths.WATCHDOG_PATH)
 HELP_PATH = str(paths.HELP_PATH)
 ICON_PATH = str(paths.ICON_PATH)
 APP_NAME = "Wifi Guard"
-APP_VER = "2.0"
+APP_VER = "2.0.0"
 CREATE_NO_WINDOW = 0x08000000
 
 UI = "Microsoft YaHei UI"
@@ -505,9 +505,16 @@ def create_shortcut(dest_dir: str, name: str = "Wifi Guard") -> str:
     """在 dest_dir 下创建指向本界面的快捷方式(.lnk)。"""
     os.makedirs(dest_dir, exist_ok=True)
     lnk = os.path.join(dest_dir, name + ".lnk")
-    ico = os.path.join(BASE_DIR, "wifi_guard.ico")
-    if not os.path.exists(ico):
+    ico = ICON_PATH
+    if not os.path.exists(ico) and not paths.IS_FROZEN:
         make_ico_file(ico)
+    ico_loc = (ico + ",0") if os.path.exists(ico) else (sys.executable + ",0")
+    if paths.IS_FROZEN:
+        lnk_target, lnk_args, lnk_wd = sys.executable, "", str(paths.APP_ROOT)
+    else:
+        lnk_target = pythonw_exe()
+        lnk_args = f'"{os.path.abspath(__file__)}"'
+        lnk_wd = BASE_DIR
     ps = (
         "$s=(New-Object -ComObject WScript.Shell).CreateShortcut($env:LNK_PATH);"
         "$s.TargetPath=$env:LNK_TARGET;$s.Arguments=$env:LNK_ARGS;"
@@ -517,10 +524,10 @@ def create_shortcut(dest_dir: str, name: str = "Wifi Guard") -> str:
     env = dict(os.environ)
     env.update({
         "LNK_PATH": lnk,
-        "LNK_TARGET": pythonw_exe(),
-        "LNK_ARGS": f'"{os.path.abspath(__file__)}"',
-        "LNK_WD": BASE_DIR,
-        "LNK_ICO": ico + ",0",
+        "LNK_TARGET": lnk_target,
+        "LNK_ARGS": lnk_args,
+        "LNK_WD": lnk_wd,
+        "LNK_ICO": ico_loc,
     })
     try:
         subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", ps],
@@ -2326,7 +2333,10 @@ class App:
     # ------------------------------------------------------------ 计划与守护
     def _wd_args(self, mode="run", deadline=None):
         cfg = self.cfg
-        a = [pythonw_exe(), WATCHDOG]
+        if paths.IS_FROZEN:
+            a = [sys.executable, "--daemon"]
+        else:
+            a = [pythonw_exe(), WATCHDOG]
         if cfg.get("whitelist_enabled"):
             for s in cfg.get("ssids", []):
                 a += ["--ssid", s]
@@ -2704,8 +2714,13 @@ class App:
 
     def relaunch_elevated(self):
         try:
-            params = subprocess.list2cmdline([os.path.abspath(__file__)])
-            rc = ctypes.windll.shell32.ShellExecuteW(None, "runas", pythonw_exe(), params, BASE_DIR, 1)
+            if paths.IS_FROZEN:
+                exe, params, workdir = sys.executable, "", str(paths.APP_ROOT)
+            else:
+                exe = pythonw_exe()
+                params = subprocess.list2cmdline([os.path.abspath(__file__)])
+                workdir = BASE_DIR
+            rc = ctypes.windll.shell32.ShellExecuteW(None, "runas", exe, params, workdir, 1)
         except Exception as exc:
             self.toast_msg(f"提权失败：{exc}", "error")
             return
