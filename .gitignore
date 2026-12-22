@@ -1,0 +1,10 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+runtime/*.json
+runtime/*.log
+runtime/*.log.*
+runtime/*.stop
+runtime/_devshots/
+runtime/_selftest/
+*.lnk
